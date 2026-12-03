@@ -1,1 +1,213 @@
 
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIP-SPM Kabupaten Sinjai</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;font-family:Arial,sans-serif;
+ background:#f1f5f9;color:#1e293b
+}
+header{
+ background:#14532d;color:white;padding:20px
+}
+header h2{margin:0}
+header p{margin-bottom:0}
+.container{max-width:1000px;margin:auto;padding:20px}
+.card{
+ background:white;padding:20px;border-radius:12px;
+ margin-bottom:15px;box-shadow:0 2px 8px #0001
+}
+input,button{
+ width:100%;padding:12px;margin:8px 0;
+ border-radius:8px;border:1px solid #cbd5e1;
+ font-size:16px
+}
+button{
+ background:#15803d;color:white;
+ border:none;font-weight:bold;cursor:pointer
+}
+button.secondary{background:#475569}
+.grid{
+ display:grid;grid-template-columns:repeat(2,1fr);gap:15px
+}
+.stat{font-size:28px;font-weight:bold;color:#15803d}
+.hidden{display:none}
+footer{text-align:center;padding:20px;color:#64748b}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>SIP-SPM KABUPATEN SINJAI</h2>
+<p>Sistem Informasi Standar Pelayanan Minimal Bidang Kesehatan</p>
+</header>
+
+<div class="container">
+
+<div id="login" class="card">
+<h3>Login Pengguna</h3>
+<p>Masuk menggunakan akun Admin atau Operator Puskesmas.</p>
+
+<input type="email" id="email" placeholder="Email pengguna">
+<input type="password" id="password" placeholder="Password">
+
+<button onclick="loginUser()">LOGIN</button>
+<p id="message"></p>
+</div>
+
+<div id="dashboard" class="hidden">
+
+<div class="card">
+<h3 id="welcome">Dashboard</h3>
+<p id="role"></p>
+<button class="secondary" onclick="logoutUser()">LOGOUT</button>
+</div>
+
+<div class="grid">
+<div class="card">
+<p>Fasilitas Kesehatan</p>
+<div class="stat" id="facilityCount">-</div>
+</div>
+
+<div class="card">
+<p>Indikator SPM</p>
+<div class="stat" id="indicatorCount">-</div>
+</div>
+
+<div class="card">
+<p>Data Bulanan Tahun 2026</p>
+<div class="stat" id="dataCount">-</div>
+</div>
+
+<div class="card">
+<p>Status Aplikasi</p>
+<div class="stat">Aktif</div>
+</div>
+</div>
+
+<div class="card">
+<h3>Menu SIP-SPM</h3>
+<p>Dashboard Kabupaten Sinjai</p>
+<p>Data Fasilitas Kesehatan</p>
+<p>Indikator SPM</p>
+<p>Pengumpulan Data Bulanan</p>
+<p>Rekapitulasi Capaian SPM</p>
+</div>
+
+</div>
+</div>
+
+<footer>
+Dinas Kesehatan Kabupaten Sinjai | SIP-SPM 2026
+</footer>
+
+<script>
+// KONFIGURASI SUPABASE
+// Ganti dengan URL dan anon/public key dari Supabase.
+const SUPABASE_URL = "MASUKKAN_URL_SUPABASE";
+const SUPABASE_ANON_KEY = "MASUKKAN_ANON_PUBLIC_KEY";
+
+const db = window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_ANON_KEY
+);
+
+async function loginUser(){
+ const email = document.getElementById("email").value;
+ const password = document.getElementById("password").value;
+ const message = document.getElementById("message");
+
+ message.textContent = "Memproses login...";
+
+ const {data,error} = await db.auth.signInWithPassword({
+  email:email,
+  password:password
+ });
+
+ if(error){
+  message.textContent = "Login gagal: " + error.message;
+  return;
+ }
+
+ await loadDashboard(data.user);
+}
+
+async function loadDashboard(user){
+ const {data:profile,error} = await db
+  .from("profiles")
+  .select("full_name,role,facility_id")
+  .eq("id",user.id)
+  .single();
+
+ if(error){
+  document.getElementById("message").textContent =
+   "Profil pengguna tidak ditemukan.";
+  await db.auth.signOut();
+  return;
+ }
+
+ document.getElementById("login").classList.add("hidden");
+ document.getElementById("dashboard").classList.remove("hidden");
+
+ document.getElementById("welcome").textContent =
+  "Selamat Datang, " + profile.full_name;
+
+ document.getElementById("role").textContent =
+  "Hak akses: " + profile.role;
+
+ const {count:facilities} = await db
+  .from("facilities")
+  .select("*",{count:"exact",head:true});
+
+ const {count:indicators} = await db
+  .from("spm_indicators")
+  .select("*",{count:"exact",head:true});
+
+ let query = db
+  .from("spm_monthly_data")
+  .select("*",{count:"exact",head:true})
+  .eq("reporting_year",2026);
+
+ if(profile.role === "operator"){
+  query = query.eq("facility_id",profile.facility_id);
+ }
+
+ const {count:records} = await query;
+
+ document.getElementById("facilityCount").textContent =
+  facilities ?? "-";
+
+ document.getElementById("indicatorCount").textContent =
+  indicators ?? "-";
+
+ document.getElementById("dataCount").textContent =
+  records ?? "-";
+}
+
+async function logoutUser(){
+ await db.auth.signOut();
+ location.reload();
+}
+
+async function checkSession(){
+ const {data} = await db.auth.getSession();
+
+ if(data.session){
+  await loadDashboard(data.session.user);
+ }
+}
+
+checkSession();
+</script>
+
+</body>
+  </html>
+
